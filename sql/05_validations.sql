@@ -82,11 +82,13 @@ select r._batch_id,'REDEMPTION','TXN_AFTER_FEED','WARN',r.payload:member_id::var
   where r._batch_id=$batch and try_to_date(f.value:txn_date::varchar,'YYYYMMDD') > try_to_date(r.payload:feed_date::varchar,'YYYYMMDD');
 
 -- Reject rows that have an ERROR issue so step 03 only sees clean data
-update stg.member_stg s set dq_status='REJECT'
- where s.batch_id=$batch
+update stg.member_stg
+   set dq_status = 'REJECT'
+ where batch_id = $batch
    and exists (select 1 from dq.dq_issue i
-               where i.batch_id=s.batch_id and i.dataset='MEMBER' and i.severity='ERROR'
-                 and i.source_file=s.source_file and i.source_row=s.source_row_number);
+               where i.batch_id = stg.member_stg.batch_id and i.dataset = 'MEMBER' and i.severity = 'ERROR'
+                 and i.source_file = stg.member_stg.source_file
+                 and i.source_row = stg.member_stg.source_row_number);
 
 -- Batch gate: stop the pipeline if too much is rejected (tune threshold)
 select iff(count_if(dq_status='REJECT')/nullif(count(*),0) > 0.02,

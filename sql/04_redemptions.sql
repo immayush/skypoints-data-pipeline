@@ -6,27 +6,31 @@
 
 merge into core.fct_redemption t
 using (
-    select
-        f.value:txn_id::varchar                          as txn_id,
-        r.payload:member_id::varchar                     as member_id,
-        try_to_date(f.value:txn_date::varchar,'YYYYMMDD') as txn_date,
-        f.value:partner::varchar                         as partner,
-        try_to_number(f.value:miles_redeemed::varchar)   as miles_redeemed,
-        upper(f.value:status::varchar)                   as status,
-        try_to_date(r.payload:feed_date::varchar,'YYYYMMDD') as feed_date,
-        (g.member_id is null)                            as is_orphan,
-        r._batch_id                                      as batch_id
-    from raw.redemption_feed_raw r,
-         lateral flatten(input => r.payload:redemptions, outer => false) f
-    left join core.member_country_registry g on g.member_id = r.payload:member_id::varchar
-    where r._batch_id = $batch
-      -- only rows passing the redemption DQ rules (see 05_validations.sql)
-      and f.value:txn_id is not null
-      and try_to_number(f.value:miles_redeemed::varchar) > 0
-      and upper(f.value:status::varchar) in ('COMPLETED','PENDING','CANCELLED','REVERSED')
+    with flat as (
+        select
+            f.value:txn_id::varchar                              as txn_id,
+            r.payload:member_id::varchar                         as member_id,
+            try_to_date(f.value:txn_date::varchar,'YYYYMMDD')    as txn_date,
+            f.value:partner::varchar                             as partner,
+            try_to_number(f.value:miles_redeemed::varchar)       as miles_redeemed,
+            upper(f.value:status::varchar)                       as status,
+            try_to_date(r.payload:feed_date::varchar,'YYYYMMDD') as feed_date,
+            r._batch_id                                          as batch_id,
+            r._loaded_at                                         as loaded_at
+        from raw.redemption_feed_raw r,
+             lateral flatten(input => r.payload:redemptions) f
+        where r._batch_id = $batch
+    )
+    select x.txn_id, x.member_id, x.txn_date, x.partner, x.miles_redeemed, x.status,
+           x.feed_date, (g.member_id is null) as is_orphan, x.batch_id
+    from flat x
+    left join core.member_country_registry g on g.member_id = x.member_id
+    -- only rows passing the redemption DQ rules (see 05_validations.sql)
+    where x.txn_id is not null
+      and x.miles_redeemed > 0
+      and x.status in ('COMPLETED','PENDING','CANCELLED','REVERSED')
     -- same txn can reappear (PENDING -> COMPLETED): newest feed wins
-    qualify row_number() over (partition by f.value:txn_id::varchar
-                               order by r.payload:feed_date::varchar desc, r._loaded_at desc) = 1
+    qualify row_number() over (partition by x.txn_id order by x.feed_date desc, x.loaded_at desc) = 1
 ) s
 on t.txn_id = s.txn_id
 when matched and s.feed_date >= t.feed_date then update set
