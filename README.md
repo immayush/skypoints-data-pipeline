@@ -26,3 +26,23 @@ Flow: files -> `raw.*` (all strings, never rejects) -> `stg.member_stg` (typed, 
 5. Member IDs `22345`, `2256` are shorter than peers (6 digits) -> WARN.
 6. Country codes are inconsistent (`AU` vs ISO `AUS`, `PHIL`, 5-char field) -> `dim_country` mapping, unmapped = reject.
 7. Your CSVs: **IDs 1,2,3 repeat in every country file** (need country prefix), AUS has `2021-13-13` and NULL DOB, USA dates are unpadded `MDDYYYY` (`1052022` is genuinely ambiguous -> flagged), IND uses `DD-MM-YYYY` and has an extra Individual/Corporate column, USA has no DOB.
+
+## Run evidence
+
+**Data quality report** (short IDs and repaired DOBs caught)
+![DQ report](screenshots/1_data_quality_report.png)
+
+**Member moved USA to CAN: removed from USA**
+![USA table](screenshots/2_table_usa_elena_removed.png)
+
+**Canada table: Nora and Elena (latest record wins)**
+![Canada table](screenshots/3_table_canada_nora_and_elena.png)
+
+**Registry: current country per member**
+![Registry](screenshots/4_member_country_registry.png)
+
+**JSON redemptions flattened**
+![Redemptions](screenshots/5_redemptions_flattened.png)
+
+**Redemptions joined to member profile**
+![Joined view](screenshots/6_redemptions_joined_to_member.png)
