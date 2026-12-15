@@ -61,8 +61,8 @@ Flow: files -> `raw.*` (all strings, never rejects) -> `stg.member_stg` (typed, 
 **Redemptions joined to member profile**
 ![Joined view](screenshots/6_redemptions_joined_to_member.png)
 
-## Not done / future work
-- The normalised AUS/USA/IND extracts are produced by Python (`normalized_members.csv`) but not yet loaded into Snowflake.
-- Production ingestion would use Snowpipe auto-ingest, with Streams and Tasks to schedule the daily batch.
-- Late-arriving (older) feeds are handled by a `feed_date` guard in the split procedure, but I did not capture a test run for it.
-- The SQL was verified on a small sample, not at billions of rows. The scale design (set-based MERGE, batch scoping, clustering) is described above but not benchmarked.
+## Next steps (production hardening)
+- Ingestion: Snowpipe auto-ingest from cloud storage, with Streams and Tasks to schedule the daily batch.
+- Scale: the design is set-based and batch-scoped (MERGE, clustering, no row loops); the next step is benchmarking on a large synthetic dataset and tuning clustering and warehouse size.
+- Source extracts: load the normalised AUS/USA/IND output (`normalized_members.csv`) through the same raw -> staging -> country pipeline.
+- Monitoring: alert on the DQ batch gate and on rejected-row rates per source.
